@@ -1,0 +1,33 @@
+# jfbg, the wallpaper for jff. Its own package (not part of jff's build), so jff gains no
+# dependencies: `cargo build --release --manifest-path tools/jfbg/Cargo.toml`.
+[package]
+name = "jfbg"
+version = "0.1.0"
+edition = "2021"
+description = "jfbg: wallpaper for jff, drawn on the wlr-layer-shell background layer"
+license = "GPL-3.0-or-later"
+publish = false
+
+[dependencies]
+anyhow = "1"
+# `into_decoder` and `ImageDecoder::orientation` (EXIF rotation) are in 0.25.2 and later.
+image = { version = "0.25.2", default-features = false, features = [
+  "png",
+  "jpeg",
+  "webp",
+  "gif",
+  "bmp",
+] }
+rustix = { version = "1", features = ["fs", "event", "pipe"] }
+wayland-client = "0.31"
+# `staging` carries wp-fractional-scale, wp-viewporter is stable.
+wayland-protocols = { version = "0.32", features = ["client", "staging"] }
+wayland-protocols-wlr = { version = "0.3", features = ["client"] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
+
+# Keep cargo from treating this as a member of any enclosing workspace.
+[workspace]
