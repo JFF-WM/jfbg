@@ -281,32 +281,34 @@ impl App {
     /// What `jfbg set` asks for. Every image is read first, so a bad one changes nothing.
     fn apply_set(&mut self, qh: &QueueHandle<Self>, args: Vec<String>) -> Result<(), String> {
         let patches = cli::parse_set(args)?;
+        // Every image named is read again, even one already loaded: the file at that path may
+        // have been replaced since, and a cache keyed by path alone would keep the old picture.
+        // All are read before any is stored, so a bad one changes nothing.
+        let mut loaded: HashMap<PathBuf, RgbaImage> = HashMap::new();
         for patch in &patches {
             if let Some(Some(path)) = &patch.image {
-                if !self.images.contains_key(path) {
+                if !loaded.contains_key(path) {
                     let img = load_image(path).map_err(|e| format!("{e:#}"))?;
-                    self.images.insert(path.clone(), img);
+                    loaded.insert(path.clone(), img);
                 }
             }
         }
+        self.images.extend(loaded);
         self.specs.apply(&patches);
         let used = self.specs.image_paths();
         self.images.retain(|path, _| used.contains(path));
 
         let globals: Vec<u32> = self.outputs.iter().map(|o| o.global).collect();
+        // The wallpaper a monitor has is removed whole, then a new one is made from the specs:
+        // nothing of the old surface, its buffer or its state is kept.
         for global in globals {
-            let mapped = match self.surf_mut(global) {
-                Some(surf) => {
-                    surf.drawn = None;
-                    true
+            if let Some(out) = self.output_mut(global) {
+                out.closed = false;
+                if let Some(surf) = out.surf.take() {
+                    surf.destroy();
                 }
-                None => false,
-            };
-            if mapped {
-                self.redraw(qh, global, false);
-            } else {
-                self.setup(qh, global);
             }
+            self.setup(qh, global);
         }
         Ok(())
     }
